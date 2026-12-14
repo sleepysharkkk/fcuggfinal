@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Model AB v1.5 智慧製造數位雙生整合平台（本機版）</title>
+  <title>Model AB v1.5 智慧製造數位雙生整合平台</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
@@ -29,13 +29,19 @@
               <span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>連線中...
             </span>
           </div>
-          <p class="text-xs text-slate-500">對齊官方 data.js 場次分類規則（TEST / FORMAL）｜全組別標籤預先展開模式</p>
+          <p class="text-xs text-slate-500" id="last-sync-text">對齊官方 data.js 場次分類規則（TEST / FORMAL）｜尚未同步</p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button onclick="syncAllData()" id="btn-sync" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-2xs transition">
-          ↻ 重新讀取雲端
+        <!-- 5秒自動同步控制開關 -->
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-800 cursor-pointer select-none">
+          <input type="checkbox" id="auto-sync-toggle" checked onchange="toggleAutoSync()" class="rounded text-blue-600 focus:ring-0" />
+          <span id="auto-sync-label">5秒自動同步：開啟 (5s)</span>
+        </label>
+
+        <button onclick="syncAllData(false)" id="btn-sync" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-2xs transition">
+          ↻ 立即同步
         </button>
         <input type="file" id="json-file-input" accept=".json" multiple class="hidden" onchange="handleJsonUpload(event)" />
         <button onclick="document.getElementById('json-file-input').click()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 transition">
@@ -47,7 +53,7 @@
     <!-- 8 大模組分頁導航列 -->
     <div class="bg-slate-100/90 border-t border-slate-200">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
-        <button onclick="switchModule(1)" id="nav-tab-1" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">1 生產戰情 (Digital Shadow)</button>
+        <button onclick="switchModule(1)" id="nav-tab-1" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">1 生產戰情 (含開完工時間)</button>
         <button onclick="switchModule(2)" id="nav-tab-2" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-active">2 跨組績效與前後比較</button>
         <button onclick="switchModule(3)" id="nav-tab-3" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">3 WIP / 流程拓撲</button>
         <button onclick="switchModule(4)" id="nav-tab-4" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">4 產線時間統計</button>
@@ -75,7 +81,7 @@
         <select id="pair-select-dropdown" onchange="selectActivePair(this.value)" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50">
           <option value="">讀取中...</option>
         </select>
-        <span id="pair-quick-info" class="text-xs text-slate-500"></span>
+        <span id="pair-quick-info" class="text-xs text-slate-600 font-medium"></span>
       </div>
       <div class="flex flex-wrap items-center gap-3 text-xs">
         <div class="flex items-center space-x-1">
@@ -90,7 +96,7 @@
       </div>
     </div>
 
-    <!-- 全班組別快速切換標籤列 (視覺一眼看清哪些組已有資料) -->
+    <!-- 全班組別快速切換標籤列 -->
     <div class="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span class="text-xs font-bold text-slate-600">全班組別進度標籤總覽（綠底＝已有數據，灰底＝尚無數據，點擊可快速切換該組）：</span>
@@ -99,19 +105,21 @@
       <div id="all-group-badges" class="flex flex-wrap gap-1.5"></div>
     </div>
 
-    <!-- ==================== 模組 1：生產戰情 ==================== -->
+    <!-- ==================== 模組 1：生產戰情 (含開工與完成時間) ==================== -->
     <section id="module-1" class="hidden space-y-5">
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4" id="m1-kpi-cards"></div>
+      <div class="grid grid-cols-2 lg:grid-cols-6 gap-3" id="m1-kpi-cards"></div>
+
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-base font-bold text-slate-800">工序拓撲與瓶頸工作站監控（結合 TA3 station_flow）</h2>
             <p class="text-xs text-slate-500">紅框為瓶頸站點，黃色虛線框為站間緩衝區（TA2 / TA5）</p>
           </div>
-          <span id="m1-run-meta" class="text-xs bg-slate-100 text-slate-700 px-3 py-1 rounded-md font-medium"></span>
+          <span id="m1-run-meta" class="text-xs bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1 rounded-md font-semibold"></span>
         </div>
         <div id="m1-topology" class="flex items-center gap-2 overflow-x-auto p-4 bg-slate-50 rounded-lg border border-slate-200/70"></div>
       </div>
+
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
         <h3 class="text-base font-bold text-slate-800 mb-3">各工作站作業節拍與完工概況</h3>
         <table class="w-full text-left border-collapse text-xs sm:text-sm">
@@ -119,27 +127,54 @@
             <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
               <th class="py-2.5 px-3">工作站</th>
               <th class="py-2.5 px-3">已完工件數</th>
-              <th class="py-2.5 px-3">平均加工時間 (秒)</th>
+              <th class="py-2.5 px-3">首件開工時間</th>
+              <th class="py-2.5 px-3">末件完工時間</th>
+              <th class="py-2.5 px-3">平均加工 (秒)</th>
               <th class="py-2.5 px-3">最短 / 最長 (秒)</th>
               <th class="py-2.5 px-3">標準差 (秒)</th>
-              <th class="py-2.5 px-3">累積總加工 (秒)</th>
               <th class="py-2.5 px-3">站點診斷</th>
             </tr>
           </thead>
           <tbody id="m1-station-tbody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
+
+      <!-- 單筆刷卡開工與完成時間明細表 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-800">刷卡作業事件「開工／完成時間」即時明細表（TA1 event）</h3>
+            <p class="text-xs text-slate-500">顯示該場次所有工作站之掃碼開工時間、掃碼完成時間與實際加工秒數（自動隨 5 秒輪詢更新）</p>
+          </div>
+          <span id="m1-events-count" class="text-xs font-semibold text-slate-500"></span>
+        </div>
+        <div class="max-h-96 overflow-y-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-100 text-slate-700 border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">工作站</th>
+                <th class="py-2.5 px-3">工件序號 (product_id)</th>
+                <th class="py-2.5 px-3">開工時間 (台灣時間)</th>
+                <th class="py-2.5 px-3">完成時間 (台灣時間)</th>
+                <th class="py-2.5 px-3">加工秒數 (duration_sec)</th>
+                <th class="py-2.5 px-3">作業狀態</th>
+              </tr>
+            </thead>
+            <tbody id="m1-events-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== 模組 2：跨組績效與前後比較 ==================== -->
     <section id="module-2" class="space-y-5">
-      <!-- 改善前後自動對照卡片 (針對目前所選組別) -->
+      <!-- 改善前後自動對照卡片 -->
       <div id="m2-before-after-card" class="bg-white rounded-xl border border-blue-200 p-5 shadow-2xs overflow-x-auto"></div>
 
       <!-- 跨組整線生產績效 -->
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h2 class="text-lg font-bold text-slate-900">跨組整線生產績效（全組別列表）</h2>
+          <h2 class="text-lg font-bold text-slate-900">跨組整線生產績效（含開工與完成時間）</h2>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="text-slate-500">顯示範圍：</span>
             <select id="m2-empty-filter" onchange="renderModule2()" class="border border-slate-300 rounded-md px-2.5 py-1 bg-white font-medium text-slate-700">
@@ -153,21 +188,22 @@
           </div>
         </div>
         <p class="text-xs text-slate-500 leading-relaxed mb-4">
-          只統計 <code class="bg-slate-100 px-1 rounded">status = COMPLETED</code> 之有效完工紀錄；尚未有數據之組別預先保留標籤並顯示 <code class="bg-slate-100 px-1 rounded">—</code>。<strong>實際總生產時間</strong> ＝ 末件完工 − 整線最早開工；<strong>達標時間</strong> ＝ 第 N 件完工 − 整線最早開工；<strong>CT①</strong> ＝ 首末成品完工時間差 ÷ (N−1)；<strong>CT②</strong> ＝ 實際總生產時間 ÷ 成品數；<strong>產出率</strong> ＝ 3600 ÷ CT①。
+          只統計 <code class="bg-slate-100 px-1 rounded">status = COMPLETED</code> 之有效完工紀錄；<strong>開工時間</strong> ＝ 整線第一筆掃碼開工，<strong>完成時間</strong> ＝ 整線最後一筆掃碼完工。<strong>實際總生產時間</strong> ＝ 完成時間 − 開工時間；<strong>CT①</strong> ＝ 首末成品完工時間差 ÷ (N−1)；<strong>產出率</strong> ＝ 3600 ÷ CT①。
         </p>
         <table class="w-full text-center border-collapse text-xs sm:text-sm">
           <thead>
             <tr class="border-b-2 border-slate-200 bg-slate-50/80 text-slate-600 font-semibold">
-              <th class="py-3 px-3">組別｜場次</th>
-              <th class="py-3 px-3">狀態</th>
-              <th class="py-3 px-3">成品數 / 終點站</th>
-              <th class="py-3 px-3">實際總生產時間 (秒)</th>
-              <th class="py-3 px-3">達標生產時間 (秒)</th>
-              <th class="py-3 px-3">達標排名</th>
-              <th class="py-3 px-3">整線 CT① (秒/件)</th>
-              <th class="py-3 px-3">整線 CT② (秒/件)</th>
-              <th class="py-3 px-3">產出率 (件/小時)</th>
-              <th class="py-3 px-3">WIP 峰值</th>
+              <th class="py-3 px-2.5">組別｜場次</th>
+              <th class="py-3 px-2.5">狀態</th>
+              <th class="py-3 px-2.5">成品數 / 終點站</th>
+              <th class="py-3 px-2.5">整線開工時間</th>
+              <th class="py-3 px-2.5">整線完成時間</th>
+              <th class="py-3 px-2.5">實際總時間 (秒)</th>
+              <th class="py-3 px-2.5">達標時間 (秒)</th>
+              <th class="py-3 px-2.5">排名</th>
+              <th class="py-3 px-2.5">CT① (秒/件)</th>
+              <th class="py-3 px-2.5">產出率 (件/hr)</th>
+              <th class="py-3 px-2.5">WIP 峰值</th>
             </tr>
           </thead>
           <tbody id="m2-line-perf-tbody" class="divide-y divide-slate-200"></tbody>
@@ -340,7 +376,6 @@
 
   </main>
 
-  <!-- 優先載入同資料夾的 data.js；若無則使用內建等效引擎 -->
   <script src="data.js"></script>
   <script>
     if (!window.ModelABData) {
@@ -424,23 +459,71 @@
       })();
     }
 
-    // ================= 全域狀態 =================
+    // ================= 全域狀態與 5 秒自動同步計時器 =================
     let appState = {
       snapshot: null,
-      pairMetrics: {},    // { "G01|TEST1": metricsObj }
-      allGroupIds: [],    // ["G01", "G02", ..., "G25"]
+      pairMetrics: {},
+      allGroupIds: [],
       activePairKey: null,
       scenarios: [],
       activeScenarioIdx: 0,
       savedLogs: []
     };
 
+    let autoSyncEnabled = true;
+    let countdownSec = 5;
+    let syncTimerId = null;
+
+    function startAutoSyncTimer() {
+      if (syncTimerId) clearInterval(syncTimerId);
+      countdownSec = 5;
+      syncTimerId = setInterval(() => {
+        if (!autoSyncEnabled) return;
+        countdownSec--;
+        const lbl = document.getElementById("auto-sync-label");
+        if (countdownSec <= 0) {
+          lbl.textContent = "5秒自動同步：同步中...";
+          countdownSec = 5;
+          syncAllData(true); // 靜默自動同步
+        } else {
+          lbl.textContent = `5秒自動同步：開啟 (${countdownSec}s)`;
+        }
+      }, 1000);
+    }
+
+    function toggleAutoSync() {
+      autoSyncEnabled = document.getElementById("auto-sync-toggle").checked;
+      const lbl = document.getElementById("auto-sync-label");
+      if (autoSyncEnabled) {
+        countdownSec = 5;
+        lbl.textContent = "5秒自動同步：開啟 (5s)";
+      } else {
+        lbl.textContent = "5秒自動同步：已暫停";
+      }
+    }
+
+    // 格式化台灣時間 (UTC+8)
+    function formatTwTime(isoStr, clockFallback) {
+      if (clockFallback) return clockFallback;
+      if (!isoStr) return "—";
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function formatTwDateTime(isoStr, dateFallback, clockFallback) {
+      if (dateFallback && clockFallback) return `${dateFallback} ${clockFallback}`;
+      if (!isoStr) return "作業中...";
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false });
+    }
+
     const roundLabel = r => {
       if (!r || r === "PENDING") return "尚無場次資料";
       return r === "FORMAL" ? "正式生產實驗 (FORMAL)" : "第 " + r.replace("TEST", "") + " 次測試 (TEST" + r.replace("TEST", "") + ")";
     };
 
-    // 產生全班組別標籤列表 (G01 ~ Gmax，並合併任何超出範圍但存在於資料庫的組別)
     function buildAllGroupIds() {
       const maxNum = parseInt(document.getElementById("max-group-num").value) || 25;
       const set = new Set();
@@ -454,27 +537,34 @@
     }
 
     // ================= 讀取雲端資料 =================
-    async function syncAllData() {
+    async function syncAllData(silent = false) {
       const badge = document.getElementById("cloud-status-badge");
-      badge.className = "inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold";
-      badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>讀取 Supabase 五張表中...';
+      if (!silent) {
+        badge.className = "inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold";
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>讀取 Supabase 五張表中...';
+      }
 
       try {
         const snap = await window.ModelABData.load();
         appState.snapshot = snap;
+        const nowStr = new Date().toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false });
         badge.className = "inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold";
         badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>已連線雲端 (${snap.pairs.length} 個有效場次)`;
-        recomputeAll();
-        showToast(`雲端讀取成功！共載入 ${snap.data.ta1_events.length} 筆刷卡事件、${snap.pairs.length} 個有效組別場次。`, "success");
+        document.getElementById("last-sync-text").textContent =
+          `最後同步時間：${nowStr} ｜ 共 ${snap.data.ta1_events.length} 筆事件 ｜ 每 5 秒自動更新`;
+
+        recomputeAll(silent);
+        if (!silent) {
+          showToast(`雲端讀取成功！共載入 ${snap.data.ta1_events.length} 筆刷卡事件。`, "success");
+        }
       } catch (err) {
         badge.className = "inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold";
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 mr-1.5"></span>連線失敗（可使用右上方匯入 JSON）`;
-        // 即使離線也先展開全班組別空標籤
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 mr-1.5"></span>連線異常（5秒後自動重試）`;
         if (!appState.snapshot) {
           appState.snapshot = { data: { ta1_events: [], ta2_station_wip: [], ta3_station_flow: [], ta4_production_run: [], ta5_wip_timeline: [] }, pairs: [], identify: () => ({ group: "", round: "" }) };
-          recomputeAll();
+          recomputeAll(true);
         }
-        showToast(`讀取失敗：${err.message}`, "error");
+        if (!silent) showToast(`讀取失敗：${err.message}`, "error");
       }
     }
 
@@ -498,7 +588,7 @@
             done++;
             if (done === files.length) {
               appState.snapshot = { data: mergedData, ...window.ModelABData.catalog(mergedData) };
-              recomputeAll();
+              recomputeAll(false);
               showToast(`已成功匯入 ${files.length} 個 JSON 檔！`, "success");
             }
           }
@@ -508,24 +598,37 @@
       e.target.value = "";
     }
 
-    // ================= 核心指標運算 =================
+    // ================= 核心指標運算（含完整開工與完成時間） =================
     function computeMetricsForPair(group, round) {
       const snap = appState.snapshot;
       const targetN = parseInt(document.getElementById("target-units-input").value) || 7;
 
-      const events = snap.data.ta1_events.filter(r => {
+      // 撈取該組該場次所有刷卡事件（含 IN_PROGRESS 進行中，方便即時看開工時間）
+      const allPairEvents = snap.data.ta1_events.filter(r => {
         const iden = snap.identify(r, "ta1_events");
-        if (iden.group !== group || iden.round !== round) return false;
-        if (r.status && r.status !== "COMPLETED") return false;
-        return r.station_id && r.start_time && r.finish_time;
+        return iden.group === group && iden.round === round && r.station_id && r.status !== "RESET_CLEARED";
       }).map(r => {
-        const sMs = new Date(r.start_time).getTime();
-        const fMs = new Date(r.finish_time).getTime();
-        const dur = (r.duration_sec !== null && r.duration_sec !== undefined) ? Number(r.duration_sec) : (fMs - sMs) / 1000;
-        return { ...r, sMs, fMs, dur };
-      }).filter(r => !isNaN(r.sMs) && !isNaN(r.fMs) && r.fMs >= r.sMs);
+        const sMs = r.start_time ? new Date(r.start_time).getTime() : NaN;
+        const fMs = r.finish_time ? new Date(r.finish_time).getTime() : NaN;
+        const dur = (r.duration_sec !== null && r.duration_sec !== undefined)
+          ? Number(r.duration_sec)
+          : (!isNaN(sMs) && !isNaN(fMs) ? (fMs - sMs) / 1000 : null);
+        return {
+          ...r,
+          sMs,
+          fMs,
+          dur,
+          startClockStr: formatTwTime(r.start_time, r.start_clock),
+          finishClockStr: r.finish_time ? formatTwTime(r.finish_time, r.finish_clock) : "作業中...",
+          startFullStr: formatTwDateTime(r.start_time, r.start_date, r.start_clock),
+          finishFullStr: r.finish_time ? formatTwDateTime(r.finish_time, r.finish_date, r.finish_clock) : "作業中..."
+        };
+      }).sort((a, b) => (a.sMs || 0) - (b.sMs || 0));
 
-      if (!events.length) return null;
+      // 有效已完工事件 (COMPLETED) 用於計算 CT 與產出率
+      const events = allPairEvents.filter(r => (!r.status || r.status === "COMPLETED") && !isNaN(r.sMs) && !isNaN(r.fMs) && r.fMs >= r.sMs);
+
+      if (!allPairEvents.length) return null;
 
       const flows = snap.data.ta3_station_flow.filter(r => {
         const iden = snap.identify(r, "ta3_station_flow");
@@ -533,7 +636,7 @@
       });
 
       const byStation = {};
-      events.forEach(ev => {
+      (events.length ? events : allPairEvents).forEach(ev => {
         if (!byStation[ev.station_id]) byStation[ev.station_id] = [];
         byStation[ev.station_id].push(ev);
       });
@@ -544,11 +647,21 @@
       const termFlow = flows.find(f => !f.next_station_id && stationIds.includes(f.station_id));
       if (termFlow) terminalStationId = termFlow.station_id;
 
-      const tStartLine = Math.min(...events.map(e => e.sMs));
-      const tEndLine = Math.max(...events.map(e => e.fMs));
-      const totalActualSec = (tEndLine - tStartLine) / 1000;
+      // 整線最早開工時間與最後完工時間
+      const validStartList = allPairEvents.filter(e => !isNaN(e.sMs));
+      const validFinishList = events.filter(e => !isNaN(e.fMs));
 
-      const termEvents = [...byStation[terminalStationId]].sort((a, b) => a.fMs - b.fMs);
+      const earliestEv = validStartList.reduce((min, e) => (!min || e.sMs < min.sMs) ? e : min, null);
+      const latestEv = validFinishList.reduce((max, e) => (!max || e.fMs > max.fMs) ? e : max, null);
+
+      const tStartLine = earliestEv ? earliestEv.sMs : NaN;
+      const tEndLine = latestEv ? latestEv.fMs : NaN;
+      const lineStartClock = earliestEv ? earliestEv.startClockStr : "—";
+      const lineFinishClock = latestEv ? latestEv.finishClockStr : (validStartList.length ? "進行中..." : "—");
+      const totalActualSec = (!isNaN(tStartLine) && !isNaN(tEndLine)) ? (tEndLine - tStartLine) / 1000 : null;
+
+      // 終點站去重產品完工列表
+      const termEvents = [...(byStation[terminalStationId] || [])].filter(e => !isNaN(e.fMs)).sort((a, b) => a.fMs - b.fMs);
       const uniqueProds = [];
       const seen = new Set();
       termEvents.forEach(ev => {
@@ -556,9 +669,9 @@
       });
 
       const completedCount = uniqueProds.length;
-      const targetTimeSec = (completedCount >= targetN && targetN >= 1) ? (uniqueProds[targetN - 1].fMs - tStartLine) / 1000 : null;
+      const targetTimeSec = (completedCount >= targetN && targetN >= 1 && !isNaN(tStartLine)) ? (uniqueProds[targetN - 1].fMs - tStartLine) / 1000 : null;
       const ct1 = completedCount >= 2 ? ((uniqueProds[completedCount - 1].fMs - uniqueProds[0].fMs) / 1000) / (completedCount - 1) : null;
-      const ct2 = completedCount > 0 ? totalActualSec / completedCount : null;
+      const ct2 = (completedCount > 0 && totalActualSec !== null) ? totalActualSec / completedCount : null;
       const throughputHr = (ct1 && ct1 > 0) ? 3600 / ct1 : null;
 
       const wips = snap.data.ta5_wip_timeline.filter(r => {
@@ -569,25 +682,31 @@
       if (wips.length > 0) {
         wips.forEach(w => { maxWip = Math.max(maxWip, Number(w.wip_after || 0)); });
       } else {
-        events.forEach(e => {
+        allPairEvents.forEach(e => {
           if (e.wip_before_start !== null && e.wip_before_start < 9000) maxWip = Math.max(maxWip, Number(e.wip_before_start));
         });
       }
 
       const stationsDetail = stationIds.map(stId => {
-        const list = [...byStation[stId]].sort((a, b) => a.sMs - b.sMs);
-        const durs = list.map(x => x.dur);
+        const list = [...byStation[stId]].sort((a, b) => (a.sMs || 0) - (b.sMs || 0));
+        const completedList = list.filter(x => x.dur !== null && !isNaN(x.dur));
+        const durs = completedList.map(x => x.dur);
         const totalProc = durs.reduce((a, b) => a + b, 0);
-        const avgProc = totalProc / list.length;
-        const stdProc = Math.sqrt(durs.reduce((a, v) => a + Math.pow(v - avgProc, 2), 0) / list.length);
-        const preFirstNonProc = Math.max(0, (list[0].sMs - tStartLine) / 1000);
+        const avgProc = durs.length ? totalProc / durs.length : 0;
+        const stdProc = durs.length ? Math.sqrt(durs.reduce((a, v) => a + Math.pow(v - avgProc, 2), 0) / durs.length) : 0;
+
+        const firstStartStr = list[0]?.startClockStr || "—";
+        const lastFinishEv = [...list].reverse().find(x => !isNaN(x.fMs));
+        const lastFinishStr = lastFinishEv ? lastFinishEv.finishClockStr : "作業中...";
+
+        const preFirstNonProc = (!isNaN(list[0]?.sMs) && !isNaN(tStartLine)) ? Math.max(0, (list[0].sMs - tStartLine) / 1000) : 0;
         let interGapNonProc = 0;
-        for (let i = 1; i < list.length; i++) {
-          const gap = (list[i].sMs - list[i - 1].fMs) / 1000;
+        for (let i = 1; i < completedList.length; i++) {
+          const gap = (completedList[i].sMs - completedList[i - 1].fMs) / 1000;
           if (gap > 0 && gap < 600) interGapNonProc += gap;
         }
         const totalNonProc = preFirstNonProc + interGapNonProc;
-        const postLastSec = Math.max(0, (tEndLine - list[list.length - 1].fMs) / 1000);
+        const postLastSec = (lastFinishEv && !isNaN(tEndLine)) ? Math.max(0, (tEndLine - lastFinishEv.fMs) / 1000) : 0;
         const denom = totalProc + totalNonProc;
         const procRatio = denom > 0 ? (totalProc / denom) * 100 : 0;
         const nonProcRatio = denom > 0 ? (totalNonProc / denom) * 100 : 0;
@@ -596,11 +715,13 @@
         return {
           id: stId,
           name: flowInfo?.station_name || stId,
-          count: list.length,
-          durations: durs,
+          count: completedList.length,
+          firstStartStr,
+          lastFinishStr,
+          durations: durs.length ? durs : [10],
           avgProc,
-          minProc: Math.min(...durs),
-          maxProc: Math.max(...durs),
+          minProc: durs.length ? Math.min(...durs) : 0,
+          maxProc: durs.length ? Math.max(...durs) : 0,
           stdProc,
           totalProc,
           preFirstNonProc,
@@ -620,6 +741,8 @@
         group,
         round,
         hasData: true,
+        lineStartClock,
+        lineFinishClock,
         completedCount,
         terminalStationId,
         totalActualSec,
@@ -637,11 +760,12 @@
         bottleneckId: bottleneck.id,
         bottleneckAvgSec: bottleneck.avgProc,
         stationsDetail,
+        allPairEvents,
         wipTimeline: wips
       };
     }
 
-    function recomputeAll() {
+    function recomputeAll(silent = false) {
       const snap = appState.snapshot;
       if (!snap) return;
 
@@ -657,7 +781,6 @@
 
       appState.allGroupIds = buildAllGroupIds();
 
-      // 替尚未有資料的組別建立預設空標籤物件，確保下拉選單與總覽皆可點擊
       const allDropdownKeys = [...validKeys];
       appState.allGroupIds.forEach(gId => {
         const hasAny = validKeys.some(k => k.startsWith(gId + "|"));
@@ -668,6 +791,8 @@
             group: gId,
             round: "PENDING",
             hasData: false,
+            lineStartClock: "—",
+            lineFinishClock: "—",
             completedCount: 0,
             terminalStationId: "—",
             totalActualSec: null,
@@ -685,6 +810,7 @@
             bottleneckId: "—",
             bottleneckAvgSec: null,
             stationsDetail: [],
+            allPairEvents: [],
             wipTimeline: []
           };
           allDropdownKeys.push(emptyKey);
@@ -697,24 +823,22 @@
         appState.activePairKey = validKeys[0] || allDropdownKeys[0] || null;
       }
 
-      // 填充場次篩選器
       const rounds = [...new Set(validKeys.map(k => k.split("|")[1]))];
       const roundSel = document.getElementById("m2-round-filter");
       const oldR = roundSel.value;
       roundSel.innerHTML = `<option value="ALL">全部場次 (All Rounds)</option>` + rounds.map(r => `<option value="${r}">${roundLabel(r)}</option>`).join("");
       if (rounds.includes(oldR)) roundSel.value = oldR;
 
-      // 填充組別場次下拉選單（含已有資料 + 預先列出之空組別）
       const pairSel = document.getElementById("pair-select-dropdown");
       pairSel.innerHTML = allDropdownKeys.map(k => {
         const m = appState.pairMetrics[k];
-        const statusText = m.hasData ? `${roundLabel(m.round)}（成品 ${m.completedCount} 件）` : "尚無資料（待掃碼上傳）";
+        const statusText = m.hasData ? `${roundLabel(m.round)}（開工 ${m.lineStartClock} ～ 完成 ${m.lineFinishClock}）` : "尚無資料（待掃碼上傳）";
         return `<option value="${k}" ${k === appState.activePairKey ? "selected" : ""}>${m.group} — ${statusText}</option>`;
       }).join("");
 
       renderAllGroupBadges();
       updateQuickInfo();
-      initWhatIfScenarios();
+      if (!silent) initWhatIfScenarios();
       renderModule1();
       renderModule2();
       renderModule3();
@@ -724,7 +848,6 @@
       renderModule8();
     }
 
-    // 渲染全班組別進度快速標籤列
     function renderAllGroupBadges() {
       const activeGroup = appState.activePairKey ? appState.activePairKey.split("|")[0] : "";
       let activeCount = 0;
@@ -780,11 +903,11 @@
       const m = appState.pairMetrics[appState.activePairKey];
       if (!m) return;
       document.getElementById("pair-quick-info").textContent = m.hasData
-        ? `｜ 終點站：${m.terminalStationId} ｜ 瓶頸：${m.bottleneckId} (${m.bottleneckAvgSec.toFixed(2)}s) ｜ 產出率：${m.throughputHr ? m.throughputHr.toFixed(1) + " 件/hr" : "—"}`
-        : "｜ 此組別目前尚未有雲端掃碼紀錄，資料入庫後按「重新讀取雲端」即可檢視";
+        ? `｜ 開工：${m.lineStartClock} ｜ 完成：${m.lineFinishClock} ｜ 瓶頸：${m.bottleneckId} (${m.bottleneckAvgSec.toFixed(2)}s)`
+        : "｜ 此組別目前尚未有雲端掃碼紀錄";
     }
 
-    // ================= 模組 1：生產戰情 =================
+    // ================= 模組 1：生產戰情 (含開工與完成時間) =================
     function renderModule1() {
       const m = appState.pairMetrics[appState.activePairKey];
       if (!m) return;
@@ -792,28 +915,31 @@
       if (!m.hasData) {
         document.getElementById("m1-run-meta").textContent = `${m.group} ｜ 尚無資料`;
         document.getElementById("m1-kpi-cards").innerHTML = `
-          <div class="col-span-2 lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
-            <strong>${m.group}</strong> 目前尚無雲端掃碼紀錄。待該組完成掃碼入庫後，點擊右上角「↻ 重新讀取雲端」即可自動顯示完整戰情看板。
+          <div class="col-span-2 lg:col-span-6 bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
+            <strong>${m.group}</strong> 目前尚無雲端掃碼紀錄。待該組完成掃碼入庫後，系統將在 5 秒內自動同步顯示。
           </div>
         `;
         document.getElementById("m1-topology").innerHTML = `<span class="text-xs text-slate-400">尚無工作站流程資料</span>`;
-        document.getElementById("m1-station-tbody").innerHTML = `<tr><td colspan="7" class="py-4 text-center text-slate-400">—</td></tr>`;
+        document.getElementById("m1-station-tbody").innerHTML = `<tr><td colspan="8" class="py-4 text-center text-slate-400">—</td></tr>`;
+        document.getElementById("m1-events-tbody").innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-400">—</td></tr>`;
+        document.getElementById("m1-events-count").textContent = "0 筆事件";
         return;
       }
 
-      document.getElementById("m1-run-meta").textContent = `${m.group} ｜ ${roundLabel(m.round)} ｜ 實際總時間：${m.totalActualSec.toFixed(2)} 秒`;
+      document.getElementById("m1-run-meta").textContent = `${m.group} ｜ ${roundLabel(m.round)} ｜ 總歷時：${m.totalActualSec !== null ? m.totalActualSec.toFixed(2) + " 秒" : "進行中"}`;
       const kpis = [
+        { title: "整線開工時間", val: m.lineStartClock, sub: "首站首件掃碼開工", cls: "text-blue-700" },
+        { title: "整線完成時間", val: m.lineFinishClock, sub: "末站末件掃碼完工", cls: "text-emerald-700" },
         { title: "完成品總數", val: `${m.completedCount} 件`, sub: `終點站 ${m.terminalStationId}`, cls: "text-slate-900" },
         { title: "瓶頸工作站", val: m.bottleneckId, sub: `平均 ${m.bottleneckAvgSec.toFixed(2)} 秒/件`, cls: "text-rose-600" },
-        { title: "整線 CT① (穩定節拍)", val: m.ct1 ? `${m.ct1.toFixed(2)} 秒` : "—", sub: "首末成品差 ÷ (N-1)", cls: "text-blue-700" },
-        { title: "整線 CT② (含暖機)", val: m.ct2 ? `${m.ct2.toFixed(2)} 秒` : "—", sub: "實際總時間 ÷ 成品數", cls: "text-slate-700" },
+        { title: "整線 CT①", val: m.ct1 ? `${m.ct1.toFixed(2)} 秒` : "—", sub: "首末成品差 ÷ (N-1)", cls: "text-slate-800" },
         { title: "即時產出率", val: m.throughputHr ? `${m.throughputHr.toFixed(2)}` : "—", sub: "件 / 小時 (3600 ÷ CT①)", cls: "text-emerald-600" }
       ];
       document.getElementById("m1-kpi-cards").innerHTML = kpis.map(k => `
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
           <div class="text-xs text-slate-500 font-medium">${k.title}</div>
-          <div class="text-xl sm:text-2xl font-bold ${k.cls} mt-1">${k.val}</div>
-          <div class="text-xs text-slate-400 mt-1">${k.sub}</div>
+          <div class="text-lg sm:text-xl font-bold ${k.cls} mt-1">${k.val}</div>
+          <div class="text-[11px] text-slate-400 mt-1">${k.sub}</div>
         </div>
       `).join("");
 
@@ -821,14 +947,15 @@
         const isBn = st.id === m.bottleneckId;
         const buf = idx < m.stationsDetail.length - 1 ? `<div class="px-2 text-xs text-amber-700 font-bold shrink-0">→ [Buffer] →</div>` : "";
         return `
-          <div class="min-w-[145px] p-3.5 rounded-xl border-2 shrink-0 ${isBn ? "bg-rose-50 border-rose-500 text-rose-950" : "bg-emerald-50 border-emerald-500 text-emerald-950"}">
+          <div class="min-w-[155px] p-3.5 rounded-xl border-2 shrink-0 ${isBn ? "bg-rose-50 border-rose-500 text-rose-950" : "bg-emerald-50 border-emerald-500 text-emerald-950"}">
             <div class="flex items-center justify-between">
               <span class="font-bold text-sm">${st.id}</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${isBn ? "bg-rose-600 text-white" : "bg-emerald-200 text-emerald-900"}">${isBn ? "瓶頸" : "正常"}</span>
             </div>
             <div class="text-[11px] opacity-80 mt-0.5">${st.name}</div>
             <div class="text-xs font-semibold mt-2">平均 ${st.avgProc.toFixed(2)} 秒</div>
-            <div class="text-[11px] opacity-75">已完工 ${st.count} 件</div>
+            <div class="text-[11px] opacity-75">開工 ${st.firstStartStr}</div>
+            <div class="text-[11px] opacity-75">完工 ${st.lastFinishStr}</div>
           </div>${buf}`;
       }).join("");
 
@@ -838,11 +965,32 @@
           <tr class="${isBn ? "bg-rose-50/50" : "hover:bg-slate-50"}">
             <td class="py-2.5 px-3 font-bold">${st.id} <span class="text-xs font-normal text-slate-500">(${st.name})</span></td>
             <td class="py-2.5 px-3">${st.count} 件</td>
+            <td class="py-2.5 px-3 text-blue-700 font-mono text-xs">${st.firstStartStr}</td>
+            <td class="py-2.5 px-3 text-emerald-700 font-mono text-xs">${st.lastFinishStr}</td>
             <td class="py-2.5 px-3 font-semibold ${isBn ? "text-rose-600" : ""}">${st.avgProc.toFixed(2)}</td>
             <td class="py-2.5 px-3 text-slate-500">${st.minProc.toFixed(2)} / ${st.maxProc.toFixed(2)}</td>
             <td class="py-2.5 px-3 text-slate-500">${st.stdProc.toFixed(2)}</td>
-            <td class="py-2.5 px-3 text-emerald-700 font-medium">${st.totalProc.toFixed(2)}</td>
             <td class="py-2.5 px-3">${isBn ? '<span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-xs font-bold">瓶頸工站</span>' : '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-xs">順暢</span>'}</td>
+          </tr>
+        `;
+      }).join("");
+
+      // 渲染單筆刷卡開工/完成時間明細表
+      document.getElementById("m1-events-count").textContent = `共 ${m.allPairEvents.length} 筆刷卡紀錄`;
+      document.getElementById("m1-events-tbody").innerHTML = m.allPairEvents.map(ev => {
+        const isDone = ev.status === "COMPLETED" || (!ev.status && ev.finish_time);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-bold text-slate-800">${ev.station_id}</td>
+            <td class="py-2 px-3 font-mono text-slate-700">${ev.product_id || "—"}</td>
+            <td class="py-2 px-3 font-mono text-blue-700">${ev.startFullStr}</td>
+            <td class="py-2 px-3 font-mono ${isDone ? "text-emerald-700" : "text-amber-600 font-semibold"}">${ev.finishFullStr}</td>
+            <td class="py-2 px-3 font-semibold">${ev.dur !== null && !isNaN(ev.dur) ? ev.dur.toFixed(2) + " 秒" : "—"}</td>
+            <td class="py-2 px-3">
+              ${isDone
+                ? '<span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-100 text-emerald-700 font-semibold">已完工 (COMPLETED)</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[11px] bg-amber-100 text-amber-700 font-semibold animate-pulse">作業中 (IN_PROGRESS)</span>'}
+            </td>
           </tr>
         `;
       }).join("");
@@ -854,7 +1002,6 @@
       const allMetrics = Object.values(appState.pairMetrics);
       const validMetrics = allMetrics.filter(x => x.hasData);
 
-      // 任務四：目前所選組別之改善前後比較表
       if (curM) {
         const sameGroupRounds = validMetrics.filter(x => x.group === curM.group);
         const fmt = v => (v === null || v === undefined || isNaN(v)) ? "—" : Number(v).toFixed(2);
@@ -863,7 +1010,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 class="text-base font-bold text-blue-950">任務四：${curM.group} 改善前後實作驗證比較表（測試場次 TEST vs 正式生產 FORMAL）</h3>
-              <p class="text-xs text-slate-500">直接比較 ${curM.group} 在改善前測試（TEST）與現場改善後正式生產（FORMAL）之實測績效變化</p>
+              <p class="text-xs text-slate-500">包含各場次實際「開工時間」與「完成時間」對照</p>
             </div>
             <span class="text-xs px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold">
               ${sameGroupRounds.length > 0 ? `已偵測到 ${sameGroupRounds.length} 個場次` : "尚無場次紀錄"}
@@ -873,27 +1020,27 @@
           <table class="w-full text-center border-collapse text-xs sm:text-sm">
             <thead>
               <tr class="bg-blue-50/70 border-b border-blue-200 text-slate-700 font-semibold">
-                <th class="py-2.5 px-3">實驗場次</th>
-                <th class="py-2.5 px-3">成品數</th>
-                <th class="py-2.5 px-3">瓶頸站</th>
-                <th class="py-2.5 px-3">實際總時間 (秒)</th>
-                <th class="py-2.5 px-3">達標時間 (秒)</th>
-                <th class="py-2.5 px-3">整線 CT① (秒/件)</th>
-                <th class="py-2.5 px-3">產出率 (件/小時)</th>
-                <th class="py-2.5 px-3">平均加工占比</th>
+                <th class="py-2.5 px-2.5">實驗場次</th>
+                <th class="py-2.5 px-2.5">整線開工時間</th>
+                <th class="py-2.5 px-2.5">整線完成時間</th>
+                <th class="py-2.5 px-2.5">成品數</th>
+                <th class="py-2.5 px-2.5">瓶頸站</th>
+                <th class="py-2.5 px-2.5">實際總時間 (秒)</th>
+                <th class="py-2.5 px-2.5">整線 CT① (秒/件)</th>
+                <th class="py-2.5 px-2.5">產出率 (件/小時)</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
               ${sameGroupRounds.map(r => `
                 <tr class="${r.round === "FORMAL" ? "bg-emerald-50/60 font-semibold" : ""}">
-                  <td class="py-2.5 px-3 font-bold">${roundLabel(r.round)}</td>
-                  <td class="py-2.5 px-3">${r.completedCount} 件</td>
-                  <td class="py-2.5 px-3 text-rose-600 font-semibold">${r.bottleneckId} (${r.bottleneckAvgSec.toFixed(1)}s)</td>
-                  <td class="py-2.5 px-3">${fmt(r.totalActualSec)}</td>
-                  <td class="py-2.5 px-3">${fmt(r.targetTimeSec)}</td>
-                  <td class="py-2.5 px-3">${fmt(r.ct1)}</td>
-                  <td class="py-2.5 px-3 text-emerald-700 font-bold">${fmt(r.throughputHr)}</td>
-                  <td class="py-2.5 px-3">${r.avgStationProcRatio.toFixed(2)}%</td>
+                  <td class="py-2.5 px-2.5 font-bold">${roundLabel(r.round)}</td>
+                  <td class="py-2.5 px-2.5 font-mono text-xs text-blue-700">${r.lineStartClock}</td>
+                  <td class="py-2.5 px-2.5 font-mono text-xs text-emerald-700">${r.lineFinishClock}</td>
+                  <td class="py-2.5 px-2.5">${r.completedCount} 件</td>
+                  <td class="py-2.5 px-2.5 text-rose-600 font-semibold">${r.bottleneckId} (${r.bottleneckAvgSec.toFixed(1)}s)</td>
+                  <td class="py-2.5 px-2.5">${fmt(r.totalActualSec)}</td>
+                  <td class="py-2.5 px-2.5">${fmt(r.ct1)}</td>
+                  <td class="py-2.5 px-2.5 text-emerald-700 font-bold">${fmt(r.throughputHr)}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -905,7 +1052,6 @@
       const emptyMode = document.getElementById("m2-empty-filter").value;
       const filterR = document.getElementById("m2-round-filter").value;
 
-      // 依設定決定是否展開所有預建組別標籤
       let displayRows = [];
       if (emptyMode === "HAS_DATA") {
         displayRows = validMetrics.filter(m => filterR === "ALL" || m.round === filterR);
@@ -920,6 +1066,8 @@
               group: gId,
               round: filterR === "ALL" ? "—" : filterR,
               hasData: false,
+              lineStartClock: "—",
+              lineFinishClock: "—",
               completedCount: null,
               terminalStationId: "—",
               totalActualSec: null,
@@ -939,7 +1087,6 @@
         });
       }
 
-      // 僅對有達標時間的有效列進行排名
       const rankedTargets = displayRows.filter(r => r.hasData && r.targetTimeSec !== null).sort((a, b) => a.targetTimeSec - b.targetTimeSec);
       displayRows.forEach(r => {
         if (!r.hasData) { r.rank = "—"; return; }
@@ -958,45 +1105,48 @@
         if (!r.hasData) {
           return `
             <tr class="bg-slate-50/40 text-slate-400">
-              <td class="py-2.5 px-3 font-semibold text-slate-500">${r.group}</td>
-              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-400">尚無資料</span></td>
-              <td class="py-2.5 px-3">—</td>
-              <td class="py-2.5 px-3">—</td>
-              <td class="py-2.5 px-3">—</td>
-              <td class="py-2.5 px-3">—</td>
-              <td class="py-2.5 px-3">—</td>
-              <td class="py-2.5 px-3">—</td>
-              <td class="py-2.5 px-3">—</td>
-              <td class="py-2.5 px-3">—</td>
+              <td class="py-2.5 px-2.5 font-semibold text-slate-500">${r.group}</td>
+              <td class="py-2.5 px-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-400">尚無資料</span></td>
+              <td class="py-2.5 px-2.5">—</td>
+              <td class="py-2.5 px-2.5">—</td>
+              <td class="py-2.5 px-2.5">—</td>
+              <td class="py-2.5 px-2.5">—</td>
+              <td class="py-2.5 px-2.5">—</td>
+              <td class="py-2.5 px-2.5">—</td>
+              <td class="py-2.5 px-2.5">—</td>
+              <td class="py-2.5 px-2.5">—</td>
+              <td class="py-2.5 px-2.5">—</td>
             </tr>
           `;
         }
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-3 px-3 font-bold text-slate-800">${r.group} ｜ ${r.round}</td>
-            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-100 text-emerald-700 font-semibold">已入庫</span></td>
-            <td class="py-3 px-3">${r.completedCount} 件 (${r.terminalStationId})</td>
-            <td class="py-3 px-3">${fmt(r.totalActualSec)}</td>
-            <td class="py-3 px-3">${fmt(r.targetTimeSec)}</td>
-            <td class="py-3 px-3 font-semibold text-blue-700">${r.rank}</td>
-            <td class="py-3 px-3 font-semibold">${fmt(r.ct1)}</td>
-            <td class="py-3 px-3">${fmt(r.ct2)}</td>
-            <td class="py-3 px-3 font-semibold text-emerald-700">${fmt(r.throughputHr)}</td>
-            <td class="py-3 px-3">${r.maxWip} 件</td>
+            <td class="py-3 px-2.5 font-bold text-slate-800">${r.group} ｜ ${r.round}</td>
+            <td class="py-3 px-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-100 text-emerald-700 font-semibold">已入庫</span></td>
+            <td class="py-3 px-2.5">${r.completedCount} 件 (${r.terminalStationId})</td>
+            <td class="py-3 px-2.5 font-mono text-xs text-blue-700">${r.lineStartClock}</td>
+            <td class="py-3 px-2.5 font-mono text-xs text-emerald-700">${r.lineFinishClock}</td>
+            <td class="py-3 px-2.5">${fmt(r.totalActualSec)}</td>
+            <td class="py-3 px-2.5">${fmt(r.targetTimeSec)}</td>
+            <td class="py-3 px-2.5 font-semibold text-blue-700">${r.rank}</td>
+            <td class="py-3 px-2.5 font-semibold">${fmt(r.ct1)}</td>
+            <td class="py-3 px-2.5 font-semibold text-emerald-700">${fmt(r.throughputHr)}</td>
+            <td class="py-3 px-2.5">${r.maxWip} 件</td>
           </tr>
         `;
       }).join("") + `
         <tr class="summary-row border-t-2 border-slate-300">
-          <td class="py-3 px-3">整體統計 (${activeRows.length} 筆有效)</td>
-          <td class="py-3 px-3">—</td>
-          <td class="py-3 px-3">${activeRows.reduce((s, r) => s + (r.completedCount || 0), 0)} 件 (合計)</td>
-          <td class="py-3 px-3">${fmt(meanValid(r => r.totalActualSec))}</td>
-          <td class="py-3 px-3">${fmt(meanValid(r => r.targetTimeSec))}</td>
-          <td class="py-3 px-3">—</td>
-          <td class="py-3 px-3">${fmt(meanValid(r => r.ct1))}</td>
-          <td class="py-3 px-3">${fmt(meanValid(r => r.ct2))}</td>
-          <td class="py-3 px-3 text-emerald-800">${fmt(meanValid(r => r.throughputHr))}</td>
-          <td class="py-3 px-3">${activeRows.length ? Math.max(...activeRows.map(r => r.maxWip || 0)) + " 件" : "—"}</td>
+          <td class="py-3 px-2.5">整體統計 (${activeRows.length} 筆)</td>
+          <td class="py-3 px-2.5">—</td>
+          <td class="py-3 px-2.5">${activeRows.reduce((s, r) => s + (r.completedCount || 0), 0)} 件 (合計)</td>
+          <td class="py-3 px-2.5">—</td>
+          <td class="py-3 px-2.5">—</td>
+          <td class="py-3 px-2.5">${fmt(meanValid(r => r.totalActualSec))}</td>
+          <td class="py-3 px-2.5">${fmt(meanValid(r => r.targetTimeSec))}</td>
+          <td class="py-3 px-2.5">—</td>
+          <td class="py-3 px-2.5">${fmt(meanValid(r => r.ct1))}</td>
+          <td class="py-3 px-2.5 text-emerald-800">${fmt(meanValid(r => r.throughputHr))}</td>
+          <td class="py-3 px-2.5">${activeRows.length ? Math.max(...activeRows.map(r => r.maxWip || 0)) + " 件" : "—"}</td>
         </tr>
       `;
 
@@ -1064,7 +1214,7 @@
 
       document.getElementById("m3-wip-tbody").innerHTML = m.wipTimeline.map(w => `
         <tr class="hover:bg-slate-50">
-          <td class="py-2 px-3 text-slate-500">${w.event_clock || w.event_time}</td>
+          <td class="py-2 px-3 text-slate-500">${w.event_clock || formatTwTime(w.event_time)}</td>
           <td class="py-2 px-3 font-bold text-amber-700">${w.buffer_id}</td>
           <td class="py-2 px-3">${w.from_station} → ${w.to_station}</td>
           <td class="py-2 px-3">${w.event_type}</td>
@@ -1343,8 +1493,9 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      switchModule(2);
-      syncAllData();
+      switchModule(1);
+      syncAllData(false);
+      startAutoSyncTimer();
     });
   </script>
 </body>
