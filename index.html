@@ -17,7 +17,6 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- 頂部標題與連線列 -->
   <header class="bg-white border-b border-slate-200 shadow-2xs sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center space-x-3">
@@ -49,7 +48,6 @@
       </div>
     </div>
 
-    <!-- 8 大模組分頁導航列 -->
     <div class="bg-slate-100/90 border-t border-slate-200">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
         <button onclick="switchModule(1)" id="nav-tab-1" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">1 生產戰情 (含開完工時間)</button>
@@ -73,7 +71,6 @@
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
 
-    <!-- 雙層連動下拉選單：左邊選組別、右邊只顯示該組別的第幾次測試 -->
     <div class="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2.5">
         <div class="flex items-center gap-1.5">
@@ -106,7 +103,6 @@
       </div>
     </div>
 
-    <!-- 全班組別快速切換標籤列 -->
     <div class="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span class="text-xs font-bold text-slate-600">全班組別進度標籤總覽（綠底＝已有數據，灰底＝尚無數據，點擊可快速切換該組）：</span>
@@ -115,7 +111,6 @@
       <div id="all-group-badges" class="flex flex-wrap gap-1.5"></div>
     </div>
 
-    <!-- ==================== 模組 1：生產戰情 (含開工與完成時間) ==================== -->
     <section id="module-1" class="hidden space-y-5">
       <div class="grid grid-cols-2 lg:grid-cols-6 gap-3" id="m1-kpi-cards"></div>
 
@@ -149,7 +144,6 @@
         </table>
       </div>
 
-      <!-- 單筆刷卡開工與完成時間明細表 -->
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
@@ -176,12 +170,9 @@
       </div>
     </section>
 
-    <!-- ==================== 模組 2：跨組績效與前後比較 ==================== -->
     <section id="module-2" class="space-y-5">
-      <!-- 改善前後自動對照卡片 -->
       <div id="m2-before-after-card" class="bg-white rounded-xl border border-blue-200 p-5 shadow-2xs overflow-x-auto"></div>
 
-      <!-- 跨組整線生產績效 -->
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h2 class="text-lg font-bold text-slate-900">跨組整線生產績效（含開工與完成時間）</h2>
@@ -220,7 +211,6 @@
         </table>
       </div>
 
-      <!-- 跨組工作站時間績效 -->
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
         <h2 class="text-lg font-bold text-slate-900 mb-2">跨組工作站時間績效</h2>
         <p class="text-xs text-slate-500 leading-relaxed mb-4">
@@ -242,7 +232,6 @@
       </div>
     </section>
 
-    <!-- ==================== 模組 3：WIP / 流程拓撲 ==================== -->
     <section id="module-3" class="hidden space-y-5">
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
         <h2 class="text-base font-bold text-slate-800 mb-1">站間緩衝區在製品 (WIP) 階梯變動與缺料分析（TA5 wip_timeline）</h2>
@@ -266,7 +255,6 @@
       </div>
     </section>
 
-    <!-- ==================== 模組 4：產線時間統計 ==================== -->
     <section id="module-4" class="hidden space-y-5">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
@@ -287,7 +275,6 @@
       </div>
     </section>
 
-    <!-- ==================== 模組 5：經驗分布模擬 ==================== -->
     <section id="module-5" class="hidden space-y-5">
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -308,7 +295,6 @@
       </div>
     </section>
 
-    <!-- ==================== 模組 6：What-if 改善模擬 ==================== -->
     <section id="module-6" class="hidden space-y-5">
       <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -348,7 +334,6 @@
       </div>
     </section>
 
-    <!-- ==================== 模組 7：模擬方案對比表 ==================== -->
     <section id="module-7" class="hidden space-y-5">
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -376,7 +361,6 @@
       </div>
     </section>
 
-    <!-- ==================== 模組 8：雲端五表檢視 ==================== -->
     <section id="module-8" class="hidden space-y-5">
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
         <h2 class="text-base font-bold text-slate-800">Supabase 五張資料表同步狀態（TA1 ~ TA5）</h2>
@@ -469,7 +453,6 @@
       })();
     }
 
-    // ================= 全域狀態與 5 秒自動同步計時器 =================
     let appState = {
       snapshot: null,
       pairMetrics: {},
@@ -546,7 +529,6 @@
       return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     }
 
-    // ================= 讀取雲端資料 =================
     async function syncAllData(silent = false) {
       const badge = document.getElementById("cloud-status-badge");
       if (!silent) {
@@ -578,7 +560,6 @@
       }
     }
 
-    // ================= 匯入本機 JSON 檔 =================
     function handleJsonUpload(e) {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
@@ -608,7 +589,6 @@
       e.target.value = "";
     }
 
-    // ================= 核心指標運算（含完整開工與完成時間） =================
     function computeMetricsForPair(group, round) {
       const snap = appState.snapshot;
       const targetN = parseInt(document.getElementById("target-units-input").value) || 7;
@@ -771,29 +751,24 @@
       };
     }
 
-    // ================= 雙層連動下拉選單邏輯 =================
     function rebuildSelectorsAndKeepSelection() {
       const groupSel = document.getElementById("group-select-dropdown");
       const roundSel = document.getElementById("round-select-dropdown");
 
-      // 確保選定的組別合法
       if (!appState.allGroupIds.includes(appState.selectedGroup)) {
         appState.selectedGroup = appState.allGroupIds[0] || "G01";
       }
 
-      // 1. 渲染「組別下拉選單」（純組別，不混場次）
       groupSel.innerHTML = appState.allGroupIds.map(gId => {
         const count = Object.values(appState.pairMetrics).filter(m => m.group === gId && m.hasData).length;
         const suffix = count > 0 ? `（${count} 場次）` : "（尚無資料）";
         return `<option value="${gId}" ${gId === appState.selectedGroup ? "selected" : ""}>${gId} ${suffix}</option>`;
       }).join("");
 
-      // 2. 渲染「實驗場次下拉選單」（只顯示當前選定組別的場次！）
       const groupKeys = Object.keys(appState.pairMetrics)
         .filter(k => k.startsWith(appState.selectedGroup + "|"))
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-      // 如果當前 activePairKey 不屬於該組別，自動選該組的第一個場次
       if (!appState.activePairKey || !groupKeys.includes(appState.activePairKey)) {
         appState.activePairKey = groupKeys[0] || null;
       }
@@ -807,7 +782,6 @@
       }).join("");
     }
 
-    // 使用者切換第一個選單（組別）
     function onGroupDropdownChange(newGroup) {
       appState.selectedGroup = newGroup;
       const groupKeys = Object.keys(appState.pairMetrics)
@@ -818,14 +792,12 @@
       refreshAllViews(false);
     }
 
-    // 使用者切換第二個選單（第幾次測試）
     function onRoundDropdownChange(newPairKey) {
       appState.activePairKey = newPairKey;
       appState.selectedGroup = newPairKey.split("|")[0];
       refreshAllViews(false);
     }
 
-    // 點擊上方全班組別按鈕標籤
     function selectGroupFromBadge(gId) {
       onGroupDropdownChange(gId);
     }
@@ -859,7 +831,6 @@
 
       appState.allGroupIds = buildAllGroupIds();
 
-      // 替尚未有資料的組別建立預設空標籤物件
       appState.allGroupIds.forEach(gId => {
         const hasAny = validKeys.some(k => k.startsWith(gId + "|"));
         if (!hasAny) {
@@ -894,7 +865,6 @@
         }
       });
 
-      // 填充模組 2 的場次篩選器
       const rounds = [...new Set(validKeys.map(k => k.split("|")[1]))];
       const m2RoundSel = document.getElementById("m2-round-filter");
       const oldR = m2RoundSel.value;
@@ -943,7 +913,6 @@
         : "｜ 尚無掃碼紀錄";
     }
 
-    // ================= 模組 1：生產戰情 =================
     function renderModule1() {
       const m = appState.pairMetrics[appState.activePairKey];
       if (!m) return;
@@ -1031,7 +1000,6 @@
       }).join("");
     }
 
-    // ================= 模組 2：跨組績效與前後比較 =================
     function renderModule2() {
       const curM = appState.pairMetrics[appState.activePairKey];
       const allMetrics = Object.values(appState.pairMetrics);
@@ -1220,7 +1188,7 @@
       `;
     }
 
-    // ================= 模組 3：WIP / 流程拓撲 =================
+    // ================= 模組 3：WIP / 流程拓撲（已依 1~7 排序） =================
     function renderModule3() {
       const m = appState.pairMetrics[appState.activePairKey];
       if (!m || !m.hasData) {
@@ -1232,13 +1200,19 @@
       const byBuf = {};
       m.wipTimeline.forEach(w => {
         const bId = w.buffer_id || `${w.from_station}_${w.to_station}`;
-        if (!byBuf[bId]) byBuf[bId] = { id: bId, maxWip: 0, starvedCount: 0, events: 0 };
+        if (!byBuf[bId]) {
+          const parts = bId.split("_");
+          const fromNum = parseInt((w.from_station || parts[0] || "").replace(/\D/g, "")) || 999;
+          const toNum = parseInt((w.to_station || parts[1] || "").replace(/\D/g, "")) || 999;
+          byBuf[bId] = { id: bId, fromNum, toNum, maxWip: 0, starvedCount: 0, events: 0 };
+        }
         byBuf[bId].maxWip = Math.max(byBuf[bId].maxWip, Number(w.wip_after || 0));
         if (Number(w.wip_after) === 0 && w.event_type === "DOWNSTREAM_START") byBuf[bId].starvedCount++;
         byBuf[bId].events++;
       });
 
-      const cards = Object.values(byBuf);
+      const cards = Object.values(byBuf).sort((a, b) => (a.fromNum - b.fromNum) || (a.toNum - b.toNum));
+
       document.getElementById("m3-buffer-cards").innerHTML = cards.length ? cards.map(b => `
         <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/60">
           <div class="text-xs font-bold text-amber-800">緩衝區：${b.id}</div>
@@ -1259,7 +1233,6 @@
       `).join("");
     }
 
-    // ================= 模組 4：產線時間統計 =================
     function renderModule4() {
       const m = appState.pairMetrics[appState.activePairKey];
       if (!m || !m.hasData) {
@@ -1298,7 +1271,6 @@
       `).join("");
     }
 
-    // ================= 模組 5：經驗分布模擬 =================
     function runEmpiricalSimulation() {
       const m = appState.pairMetrics[appState.activePairKey];
       if (!m || !m.hasData) {
@@ -1338,7 +1310,6 @@
       `;
     }
 
-    // ================= 模組 6 & 7：What-if 模擬 =================
     function initWhatIfScenarios() {
       const m = appState.pairMetrics[appState.activePairKey];
       const baseSt = (m && m.hasData && m.stationsDetail.length > 0)
@@ -1474,7 +1445,6 @@
       }).join("");
     }
 
-    // ================= 模組 8：雲端五表檢視 =================
     function renderModule8() {
       const d = appState.snapshot?.data;
       if (!d) return;
