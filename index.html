@@ -1220,7 +1220,45 @@
       `;
     }
 
-    renderModule3
+    // ================= 模組 3：WIP / 流程拓撲 =================
+    function renderModule3() {
+      const m = appState.pairMetrics[appState.activePairKey];
+      if (!m || !m.hasData) {
+        document.getElementById("m3-buffer-cards").innerHTML = `<div class="col-span-3 text-xs text-slate-400 p-4 bg-slate-50 rounded-lg">尚無此組別之 WIP 資料。</div>`;
+        document.getElementById("m3-wip-tbody").innerHTML = "";
+        return;
+      }
+
+      const byBuf = {};
+      m.wipTimeline.forEach(w => {
+        const bId = w.buffer_id || `${w.from_station}_${w.to_station}`;
+        if (!byBuf[bId]) byBuf[bId] = { id: bId, maxWip: 0, starvedCount: 0, events: 0 };
+        byBuf[bId].maxWip = Math.max(byBuf[bId].maxWip, Number(w.wip_after || 0));
+        if (Number(w.wip_after) === 0 && w.event_type === "DOWNSTREAM_START") byBuf[bId].starvedCount++;
+        byBuf[bId].events++;
+      });
+
+      const cards = Object.values(byBuf);
+      document.getElementById("m3-buffer-cards").innerHTML = cards.length ? cards.map(b => `
+        <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/60">
+          <div class="text-xs font-bold text-amber-800">緩衝區：${b.id}</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">WIP 峰值：${b.maxWip} 件</div>
+          <div class="text-xs text-slate-500 mt-1">歸零待料次數：${b.starvedCount} 次 ｜ 總變動：${b.events} 筆</div>
+        </div>
+      `).join("") : `<div class="col-span-3 text-xs text-slate-500 p-4 bg-slate-50 rounded-lg">此場次無獨立 TA5 wip_timeline 紀錄（整體推算 WIP 峰值為 ${m.maxWip} 件）。</div>`;
+
+      document.getElementById("m3-wip-tbody").innerHTML = m.wipTimeline.map(w => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-3 text-slate-500">${w.event_clock || formatTwTime(w.event_time)}</td>
+          <td class="py-2 px-3 font-bold text-amber-700">${w.buffer_id}</td>
+          <td class="py-2 px-3">${w.from_station} → ${w.to_station}</td>
+          <td class="py-2 px-3">${w.event_type}</td>
+          <td class="py-2 px-3 font-semibold ${w.delta_wip > 0 ? "text-emerald-600" : "text-rose-600"}">${w.delta_wip > 0 ? "+" + w.delta_wip : w.delta_wip}</td>
+          <td class="py-2 px-3 font-bold">${w.wip_after}</td>
+        </tr>
+      `).join("");
+    }
+
     // ================= 模組 4：產線時間統計 =================
     function renderModule4() {
       const m = appState.pairMetrics[appState.activePairKey];
