@@ -34,7 +34,6 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <!-- 5秒自動同步控制開關 -->
         <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-800 cursor-pointer select-none">
           <input type="checkbox" id="auto-sync-toggle" checked onchange="toggleAutoSync()" class="rounded text-blue-600 focus:ring-0" />
           <span id="auto-sync-label">5秒自動同步：開啟 (5s)</span>
@@ -74,23 +73,34 @@
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
 
-    <!-- 篩選控制列：組別 + 場次 (TEST1 / FORMAL) -->
+    <!-- 雙層連動下拉選單：左邊選組別、右邊只顯示該組別的第幾次測試 -->
     <div class="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-bold text-slate-500">檢視組別與場次：</span>
-        <select id="pair-select-dropdown" onchange="selectActivePair(this.value)" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50">
-          <option value="">讀取中...</option>
-        </select>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-bold text-slate-600">1. 選擇組別：</span>
+          <select id="group-select-dropdown" onchange="onGroupDropdownChange(this.value)" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 focus:border-[#3b5998] focus:outline-none">
+            <option value="G01">G01</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-bold text-slate-600">2. 選擇實驗場次：</span>
+          <select id="round-select-dropdown" onchange="onRoundDropdownChange(this.value)" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold text-blue-900 bg-blue-50/50 focus:border-[#3b5998] focus:outline-none">
+            <option value="">讀取中...</option>
+          </select>
+        </div>
+
         <span id="pair-quick-info" class="text-xs text-slate-600 font-medium"></span>
       </div>
+
       <div class="flex flex-wrap items-center gap-3 text-xs">
         <div class="flex items-center space-x-1">
-          <label class="text-slate-500 font-medium">預設組別範圍：G01 ~ G</label>
-          <input type="number" id="max-group-num" value="25" min="1" max="50" onchange="recomputeAll()" class="w-14 border border-slate-300 rounded px-1.5 py-1 text-center font-bold text-slate-800" />
+          <label class="text-slate-500 font-medium">組別範圍：G01 ~ G</label>
+          <input type="number" id="max-group-num" value="25" min="1" max="50" onchange="recomputeAll(false)" class="w-14 border border-slate-300 rounded px-1.5 py-1 text-center font-bold text-slate-800" />
         </div>
         <div class="flex items-center space-x-1">
           <label class="text-slate-500 font-medium">達標件數 (N)：</label>
-          <input type="number" id="target-units-input" value="7" min="1" max="100" onchange="recomputeAll()" class="w-14 border border-slate-300 rounded px-1.5 py-1 text-center font-bold text-slate-800" />
+          <input type="number" id="target-units-input" value="7" min="1" max="100" onchange="recomputeAll(false)" class="w-14 border border-slate-300 rounded px-1.5 py-1 text-center font-bold text-slate-800" />
           <span class="text-slate-400">件</span>
         </div>
       </div>
@@ -464,6 +474,7 @@
       snapshot: null,
       pairMetrics: {},
       allGroupIds: [],
+      selectedGroup: "G01",
       activePairKey: null,
       scenarios: [],
       activeScenarioIdx: 0,
@@ -484,7 +495,7 @@
         if (countdownSec <= 0) {
           lbl.textContent = "5秒自動同步：同步中...";
           countdownSec = 5;
-          syncAllData(true); // 靜默自動同步
+          syncAllData(true);
         } else {
           lbl.textContent = `5秒自動同步：開啟 (${countdownSec}s)`;
         }
@@ -502,7 +513,6 @@
       }
     }
 
-    // 格式化台灣時間 (UTC+8)
     function formatTwTime(isoStr, clockFallback) {
       if (clockFallback) return clockFallback;
       if (!isoStr) return "—";
@@ -520,7 +530,7 @@
     }
 
     const roundLabel = r => {
-      if (!r || r === "PENDING") return "尚無場次資料";
+      if (!r || r === "PENDING") return "尚無場次資料（待掃碼上傳）";
       return r === "FORMAL" ? "正式生產實驗 (FORMAL)" : "第 " + r.replace("TEST", "") + " 次測試 (TEST" + r.replace("TEST", "") + ")";
     };
 
@@ -603,7 +613,6 @@
       const snap = appState.snapshot;
       const targetN = parseInt(document.getElementById("target-units-input").value) || 7;
 
-      // 撈取該組該場次所有刷卡事件（含 IN_PROGRESS 進行中，方便即時看開工時間）
       const allPairEvents = snap.data.ta1_events.filter(r => {
         const iden = snap.identify(r, "ta1_events");
         return iden.group === group && iden.round === round && r.station_id && r.status !== "RESET_CLEARED";
@@ -625,7 +634,6 @@
         };
       }).sort((a, b) => (a.sMs || 0) - (b.sMs || 0));
 
-      // 有效已完工事件 (COMPLETED) 用於計算 CT 與產出率
       const events = allPairEvents.filter(r => (!r.status || r.status === "COMPLETED") && !isNaN(r.sMs) && !isNaN(r.fMs) && r.fMs >= r.sMs);
 
       if (!allPairEvents.length) return null;
@@ -647,7 +655,6 @@
       const termFlow = flows.find(f => !f.next_station_id && stationIds.includes(f.station_id));
       if (termFlow) terminalStationId = termFlow.station_id;
 
-      // 整線最早開工時間與最後完工時間
       const validStartList = allPairEvents.filter(e => !isNaN(e.sMs));
       const validFinishList = events.filter(e => !isNaN(e.fMs));
 
@@ -660,7 +667,6 @@
       const lineFinishClock = latestEv ? latestEv.finishClockStr : (validStartList.length ? "進行中..." : "—");
       const totalActualSec = (!isNaN(tStartLine) && !isNaN(tEndLine)) ? (tEndLine - tStartLine) / 1000 : null;
 
-      // 終點站去重產品完工列表
       const termEvents = [...(byStation[terminalStationId] || [])].filter(e => !isNaN(e.fMs)).sort((a, b) => a.fMs - b.fMs);
       const uniqueProds = [];
       const seen = new Set();
@@ -765,6 +771,78 @@
       };
     }
 
+    // ================= 雙層連動下拉選單邏輯 =================
+    function rebuildSelectorsAndKeepSelection() {
+      const groupSel = document.getElementById("group-select-dropdown");
+      const roundSel = document.getElementById("round-select-dropdown");
+
+      // 確保選定的組別合法
+      if (!appState.allGroupIds.includes(appState.selectedGroup)) {
+        appState.selectedGroup = appState.allGroupIds[0] || "G01";
+      }
+
+      // 1. 渲染「組別下拉選單」（純組別，不混場次）
+      groupSel.innerHTML = appState.allGroupIds.map(gId => {
+        const count = Object.values(appState.pairMetrics).filter(m => m.group === gId && m.hasData).length;
+        const suffix = count > 0 ? `（${count} 場次）` : "（尚無資料）";
+        return `<option value="${gId}" ${gId === appState.selectedGroup ? "selected" : ""}>${gId} ${suffix}</option>`;
+      }).join("");
+
+      // 2. 渲染「實驗場次下拉選單」（只顯示當前選定組別的場次！）
+      const groupKeys = Object.keys(appState.pairMetrics)
+        .filter(k => k.startsWith(appState.selectedGroup + "|"))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      // 如果當前 activePairKey 不屬於該組別，自動選該組的第一個場次
+      if (!appState.activePairKey || !groupKeys.includes(appState.activePairKey)) {
+        appState.activePairKey = groupKeys[0] || null;
+      }
+
+      roundSel.innerHTML = groupKeys.map(k => {
+        const m = appState.pairMetrics[k];
+        const text = m.hasData
+          ? `${roundLabel(m.round)} — 成品 ${m.completedCount} 件（${m.lineStartClock} ~ ${m.lineFinishClock}）`
+          : "尚無資料（待掃碼上傳）";
+        return `<option value="${k}" ${k === appState.activePairKey ? "selected" : ""}>${text}</option>`;
+      }).join("");
+    }
+
+    // 使用者切換第一個選單（組別）
+    function onGroupDropdownChange(newGroup) {
+      appState.selectedGroup = newGroup;
+      const groupKeys = Object.keys(appState.pairMetrics)
+        .filter(k => k.startsWith(newGroup + "|"))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      appState.activePairKey = groupKeys[0] || null;
+      rebuildSelectorsAndKeepSelection();
+      refreshAllViews(false);
+    }
+
+    // 使用者切換第二個選單（第幾次測試）
+    function onRoundDropdownChange(newPairKey) {
+      appState.activePairKey = newPairKey;
+      appState.selectedGroup = newPairKey.split("|")[0];
+      refreshAllViews(false);
+    }
+
+    // 點擊上方全班組別按鈕標籤
+    function selectGroupFromBadge(gId) {
+      onGroupDropdownChange(gId);
+    }
+
+    function refreshAllViews(silent) {
+      renderAllGroupBadges();
+      updateQuickInfo();
+      if (!silent) initWhatIfScenarios();
+      renderModule1();
+      renderModule2();
+      renderModule3();
+      renderModule4();
+      renderModule6();
+      renderModule7();
+      renderModule8();
+    }
+
     function recomputeAll(silent = false) {
       const snap = appState.snapshot;
       if (!snap) return;
@@ -781,7 +859,7 @@
 
       appState.allGroupIds = buildAllGroupIds();
 
-      const allDropdownKeys = [...validKeys];
+      // 替尚未有資料的組別建立預設空標籤物件
       appState.allGroupIds.forEach(gId => {
         const hasAny = validKeys.some(k => k.startsWith(gId + "|"));
         if (!hasAny) {
@@ -813,43 +891,22 @@
             allPairEvents: [],
             wipTimeline: []
           };
-          allDropdownKeys.push(emptyKey);
         }
       });
 
-      allDropdownKeys.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-      if (!appState.activePairKey || !appState.pairMetrics[appState.activePairKey]) {
-        appState.activePairKey = validKeys[0] || allDropdownKeys[0] || null;
-      }
-
+      // 填充模組 2 的場次篩選器
       const rounds = [...new Set(validKeys.map(k => k.split("|")[1]))];
-      const roundSel = document.getElementById("m2-round-filter");
-      const oldR = roundSel.value;
-      roundSel.innerHTML = `<option value="ALL">全部場次 (All Rounds)</option>` + rounds.map(r => `<option value="${r}">${roundLabel(r)}</option>`).join("");
-      if (rounds.includes(oldR)) roundSel.value = oldR;
+      const m2RoundSel = document.getElementById("m2-round-filter");
+      const oldR = m2RoundSel.value;
+      m2RoundSel.innerHTML = `<option value="ALL">全部場次 (All Rounds)</option>` + rounds.map(r => `<option value="${r}">${roundLabel(r)}</option>`).join("");
+      if (rounds.includes(oldR)) m2RoundSel.value = oldR;
 
-      const pairSel = document.getElementById("pair-select-dropdown");
-      pairSel.innerHTML = allDropdownKeys.map(k => {
-        const m = appState.pairMetrics[k];
-        const statusText = m.hasData ? `${roundLabel(m.round)}（開工 ${m.lineStartClock} ～ 完成 ${m.lineFinishClock}）` : "尚無資料（待掃碼上傳）";
-        return `<option value="${k}" ${k === appState.activePairKey ? "selected" : ""}>${m.group} — ${statusText}</option>`;
-      }).join("");
-
-      renderAllGroupBadges();
-      updateQuickInfo();
-      if (!silent) initWhatIfScenarios();
-      renderModule1();
-      renderModule2();
-      renderModule3();
-      renderModule4();
-      renderModule6();
-      renderModule7();
-      renderModule8();
+      rebuildSelectorsAndKeepSelection();
+      refreshAllViews(silent);
     }
 
     function renderAllGroupBadges() {
-      const activeGroup = appState.activePairKey ? appState.activePairKey.split("|")[0] : "";
+      const activeGroup = appState.selectedGroup;
       let activeCount = 0;
 
       const html = appState.allGroupIds.map(gId => {
@@ -878,36 +935,15 @@
         `已上傳組別：${activeCount} / ${appState.allGroupIds.length} 組`;
     }
 
-    function selectGroupFromBadge(gId) {
-      const keys = Object.keys(appState.pairMetrics).filter(k => k.startsWith(gId + "|")).sort();
-      if (keys.length > 0) {
-        document.getElementById("pair-select-dropdown").value = keys[0];
-        selectActivePair(keys[0]);
-      }
-    }
-
-    function selectActivePair(k) {
-      appState.activePairKey = k;
-      renderAllGroupBadges();
-      updateQuickInfo();
-      initWhatIfScenarios();
-      renderModule1();
-      renderModule2();
-      renderModule3();
-      renderModule4();
-      renderModule6();
-      renderModule7();
-    }
-
     function updateQuickInfo() {
       const m = appState.pairMetrics[appState.activePairKey];
       if (!m) return;
       document.getElementById("pair-quick-info").textContent = m.hasData
-        ? `｜ 開工：${m.lineStartClock} ｜ 完成：${m.lineFinishClock} ｜ 瓶頸：${m.bottleneckId} (${m.bottleneckAvgSec.toFixed(2)}s)`
-        : "｜ 此組別目前尚未有雲端掃碼紀錄";
+        ? `｜ 瓶頸：${m.bottleneckId} (${m.bottleneckAvgSec.toFixed(2)}s)`
+        : "｜ 尚無掃碼紀錄";
     }
 
-    // ================= 模組 1：生產戰情 (含開工與完成時間) =================
+    // ================= 模組 1：生產戰情 =================
     function renderModule1() {
       const m = appState.pairMetrics[appState.activePairKey];
       if (!m) return;
@@ -975,7 +1011,6 @@
         `;
       }).join("");
 
-      // 渲染單筆刷卡開工/完成時間明細表
       document.getElementById("m1-events-count").textContent = `共 ${m.allPairEvents.length} 筆刷卡紀錄`;
       document.getElementById("m1-events-tbody").innerHTML = m.allPairEvents.map(ev => {
         const isDone = ev.status === "COMPLETED" || (!ev.status && ev.finish_time);
@@ -1010,7 +1045,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 class="text-base font-bold text-blue-950">任務四：${curM.group} 改善前後實作驗證比較表（測試場次 TEST vs 正式生產 FORMAL）</h3>
-              <p class="text-xs text-slate-500">包含各場次實際「開工時間」與「完成時間」對照</p>
+              <p class="text-xs text-slate-500">包含 ${curM.group} 各場次實際「開工時間」與「完成時間」對照</p>
             </div>
             <span class="text-xs px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold">
               ${sameGroupRounds.length > 0 ? `已偵測到 ${sameGroupRounds.length} 個場次` : "尚無場次紀錄"}
